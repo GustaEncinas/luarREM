@@ -42,6 +42,11 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        // (Re)start the timeout on every ring request: the ceiling firing during an early ring rings a
+        // full RING_TIMEOUT_MILLIS from the ceiling. startRinging re-acquired the wake lock just before,
+        // with a fresh timeout, so it covers the extension.
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ stopSelf() }, RING_TIMEOUT_MILLIS)
         if (ringing) return START_NOT_STICKY // ringNow / another alarm while ringing: no duplicate
         ringing = true
         val w = rampWaveform()
@@ -51,7 +56,6 @@ class AlarmService : Service() {
             VibrationEffect.createWaveform(w.timings, w.amplitudes, w.repeat),
             VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
         )
-        handler.postDelayed({ stopSelf() }, RING_TIMEOUT_MILLIS)
         // Wear OS has no full-screen intents, so start the screen directly. Background activity
         // starts are only allowed with SYSTEM_ALERT_WINDOW granted, once, via
         // `adb shell appops set dev.smartalarm.watch SYSTEM_ALERT_WINDOW allow`; without it this
