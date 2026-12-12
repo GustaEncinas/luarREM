@@ -26,8 +26,8 @@ private const val NOTIFICATION_ID = 2 // wake-alarm's AlarmService uses 1
 
 /**
  * The night: records motion and, for each epoch (in order, as the batches arrive), asks
- * [WakeDecision] whether to ring early. Never touches the ceiling alarm except through
- * [WakeAlarm.ringNow]. Reads the session from [SleepSession], so a system restart
+ * [WakeDecision] whether to ring early ([WakeAlarm.ringNow], which leaves the ceiling alarm in place).
+ * Never touches the ceiling alarm. Reads the session from [SleepSession], so a system restart
  * (START_REDELIVER_INTENT) or a boot restart resumes with the same ceiling.
  *
  * Foreground type `health` ("long-running use cases to support apps in the fitness category"); its

@@ -34,6 +34,7 @@ class AlarmActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     TextButton(
                         onClick = {
+                            WakeAlarm.cancel(this@AlarmActivity) // "Parar" = woke up: the ceiling goes too
                             stopService(Intent(this@AlarmActivity, AlarmService::class.java))
                             finish()
                         },

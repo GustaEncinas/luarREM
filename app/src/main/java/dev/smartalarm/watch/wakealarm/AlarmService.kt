@@ -26,7 +26,8 @@ private const val NOTIFICATION_ID = 1
  * Rings: vibrates, shows the alarm notification and opens [AlarmActivity]. Runs as a
  * `systemExempted` foreground service, the type allowed for apps holding USE_EXACT_ALARM:
  * https://developer.android.com/develop/background-work/services/fgs/service-types#system-exempted
- * Stops on "Parar" (activity or notification action) or after [RING_TIMEOUT_MILLIS].
+ * Stops on "Parar" (activity or notification action), which also cancels the scheduled ceiling, or
+ * after [RING_TIMEOUT_MILLIS], which leaves it, so an early ring that times out still gets the ceiling.
  */
 class AlarmService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -36,6 +37,7 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            WakeAlarm.cancel(this) // "Parar" = woke up: the ceiling goes too (the timeout below does not)
             stopSelf()
             return START_NOT_STICKY
         }

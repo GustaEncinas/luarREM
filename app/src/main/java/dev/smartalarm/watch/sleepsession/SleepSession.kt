@@ -76,7 +76,7 @@ object SleepSession {
         c.startForegroundService(Intent(c, SleepSessionService::class.java))
     }
 
-    /** "Cancelar": the only path, besides an early ringNow, that removes the ceiling alarm. */
+    /** "Cancelar": with wake-alarm's "Parar", the only paths that remove the ceiling alarm. */
     fun cancel(c: Context) {
         WakeAlarm.cancel(c)
         clear(c)

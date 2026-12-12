@@ -13,16 +13,43 @@ import android.os.PowerManager
 /** The ring silences itself after this long without "Parar". */
 internal const val RING_TIMEOUT_MILLIS = 10 * 60_000L
 
+// PendingIntent request codes: a different one is a different alarm, so ringNow's fallback never
+// replaces the ceiling (https://developer.android.com/reference/android/app/PendingIntent).
+private const val CEILING = 0
+private const val FALLBACK = 1
+
 object WakeAlarm {
+    /** Agenda (ou reagenda, substituindo) o alarme em [atMillis] via AlarmManager.setAlarmClock. */
+    fun schedule(context: Context, atMillis: Long) = setAlarmClock(context, atMillis, CEILING)
+
+    /** Cancela o alarme agendado (teto e fallback do [ringNow]). Não para um alarme que já está tocando. */
+    fun cancel(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        alarms.cancel(alarmIntent(context, CEILING))
+        alarms.cancel(alarmIntent(context, FALLBACK))
+    }
+
+    /** Começa a tocar imediatamente (antecipação). NÃO cancela o teto: se o toque antecipado
+     *  silenciar sozinho, o teto ainda toca. Quem cancela o teto é o "Parar". */
+    fun ringNow(context: Context) {
+        try {
+            startRinging(context) // allowed while the app is visible / has a FGS started while visible
+        } catch (_: ForegroundServiceStartNotAllowedException) {
+            // Background (e.g. the session service was restarted by the system): go through an exact
+            // alarm, which is exempt from the FGS start restriction. AlarmManager clamps it ~5 s ahead.
+            // https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start#background-start-restriction-exemptions
+            setAlarmClock(context, System.currentTimeMillis(), FALLBACK)
+        }
+    }
+
     // Lint only knows SCHEDULE_EXACT_ALARM; alarm-clock apps may declare USE_EXACT_ALARM instead,
     // granted at install and not revocable, so no canScheduleExactAlarms() check is needed.
     // https://developer.android.com/develop/background-work/services/alarms#exact-permission-declare
-    /** Agenda (ou reagenda, substituindo) o alarme em [atMillis] via AlarmManager.setAlarmClock. */
     @SuppressLint("MissingPermission")
-    fun schedule(context: Context, atMillis: Long) {
+    private fun setAlarmClock(context: Context, atMillis: Long, requestCode: Int) {
         // Exact even in Doze, and the fired alarm may start a foreground service from the background:
         // https://developer.android.com/reference/android/app/AlarmManager#setAlarmClock(android.app.AlarmManager.AlarmClockInfo,%20android.app.PendingIntent)
-        // Same PendingIntent every time, so a new call replaces the previous alarm.
+        // Same PendingIntent per request code, so a new call replaces the previous alarm of that kind.
         val show = PendingIntent.getActivity(
             context, 0,
             context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -30,25 +57,7 @@ object WakeAlarm {
             PendingIntent.FLAG_IMMUTABLE,
         )
         context.getSystemService(AlarmManager::class.java)
-            .setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), alarmIntent(context))
-    }
-
-    /** Cancela o alarme agendado. Não para um alarme que já está tocando. */
-    fun cancel(context: Context) {
-        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
-    }
-
-    /** Cancela o agendado e começa a tocar imediatamente (antecipação). */
-    fun ringNow(context: Context) {
-        cancel(context)
-        try {
-            startRinging(context) // allowed while the app is visible / has a FGS started while visible
-        } catch (_: ForegroundServiceStartNotAllowedException) {
-            // Background (e.g. the session service was restarted by the system): go through an exact
-            // alarm, which is exempt from the FGS start restriction. AlarmManager clamps it ~5 s ahead.
-            // https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start#background-start-restriction-exemptions
-            schedule(context, System.currentTimeMillis())
-        }
+            .setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), alarmIntent(context, requestCode))
     }
 
     internal fun startRinging(context: Context) {
@@ -68,8 +77,8 @@ object WakeAlarm {
             .apply { setReferenceCounted(false) }
             .also { wakeLock = it }
 
-    private fun alarmIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
-        context, 0, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_IMMUTABLE,
+    private fun alarmIntent(context: Context, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
+        context, requestCode, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_IMMUTABLE,
     )
 }
 
