@@ -1,5 +1,6 @@
 package dev.smartalarm.watch.sleepsession
 
+import dev.smartalarm.watch.motionsensing.Epoch
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalTime
@@ -79,5 +80,20 @@ class SleepSessionTest {
 
     @Test fun boot_noSession_clears() {
         assertEquals(BootAction.CLEAR, bootAction(NO_SESSION, ceiling))
+    }
+
+    // ---- parseEpochs ----
+
+    @Test fun csv_skipsHeaderAndMalformedLines() {
+        val lines = listOf(
+            "start_iso,start_millis,activity",
+            "1970-01-01T00:01:00Z,60000,12",
+            "",
+            "garbage",
+            "1970-01-01T00:02:00Z,oops,5",
+            "1970-01-01T00:03:00Z,180000,0",
+            "1970-01-01T00:04:00Z,240000", // write cut short by a crash
+        )
+        assertEquals(listOf(Epoch(60_000, 12), Epoch(180_000, 0)), parseEpochs(lines))
     }
 }

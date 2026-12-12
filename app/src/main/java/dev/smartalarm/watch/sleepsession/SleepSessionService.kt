@@ -24,6 +24,14 @@ private const val TAG = "SleepSession"
 private const val CHANNEL_ID = "sleep_session"
 private const val NOTIFICATION_ID = 2 // wake-alarm's AlarmService uses 1
 
+/** Epochs from a night CSV (`start_iso,start_millis,activity`); the header and malformed lines are skipped. */
+internal fun parseEpochs(lines: List<String>): List<Epoch> = lines.mapNotNull { line ->
+    val f = line.split(',')
+    val start = f.getOrNull(1)?.toLongOrNull()
+    val activity = f.getOrNull(2)?.toIntOrNull()
+    if (f.size == 3 && start != null && activity != null) Epoch(start, activity) else null
+}
+
 /**
  * The night: records motion and, for each epoch (in order, as the batches arrive), asks
  * [WakeDecision] whether to ring early ([WakeAlarm.ringNow], which leaves the ceiling alarm in place).
@@ -76,6 +84,9 @@ class SleepSessionService : Service() {
         cfg = SleepSession.wakeConfig(this)
         // Named after the ceiling (the morning it belongs to): stable across restarts, so they append.
         val csv = File(filesDir, "nights/${local(ceiling, "yyyy-MM-dd_HHmm")}.csv")
+        // A restart (crash, reboot) resumes the night instead of recomputing the onset from zero.
+        epochs.clear()
+        if (csv.exists()) epochs += parseEpochs(csv.readLines())
         recorder = MotionRecorder(this, csv, ::onEpoch).apply { start() }
         val sensors = getSystemService(SensorManager::class.java)
         if (sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true) == null) {
