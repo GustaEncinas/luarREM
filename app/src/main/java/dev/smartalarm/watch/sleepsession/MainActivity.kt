@@ -29,12 +29,14 @@ import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
 import java.time.LocalTime
 
+private const val DEBUG_WINDOW_EXTRA = "debug_window_min"
+
 /**
  * Launcher screen (also wake-alarm's "show intent"). No session: ceiling time + "Dormir".
  * Session: "Alarme até HH:MM · janela N min" + "Cancelar". State comes from [SleepSession].
  *
- * Debug builds only: `--ei debug_window_min N` on the launch intent shrinks that session's window
- * (and onset to 1 still epoch) for on-device tests; a normal launch always uses WakeConfig().
+ * Debug builds only: `--ei debug_window_min N` on the launch intent shrinks the next session's window
+ * (and onset to 1 still epoch) for on-device tests; any other session uses WakeConfig().
  */
 class MainActivity : ComponentActivity() {
     private var ceiling by mutableLongStateOf(NO_SESSION)
@@ -108,7 +110,9 @@ class MainActivity : ComponentActivity() {
 
     private fun start(time: LocalTime) {
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        SleepSession.start(this, time, if (debuggable) intent.getIntExtra("debug_window_min", 0) else 0)
+        val debugWindowMin = if (debuggable) intent.getIntExtra(DEBUG_WINDOW_EXTRA, 0) else 0
+        intent.removeExtra(DEBUG_WINDOW_EXTRA) // one session only: the launcher may bring this same task back
+        SleepSession.start(this, time, debugWindowMin)
         ceiling = SleepSession.ceiling(this)
     }
 }
