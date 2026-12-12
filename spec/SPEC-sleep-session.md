@@ -25,15 +25,37 @@ A tela que você usa e o serviço que conecta tudo durante a noite.
 
 **Cancelar:** `WakeAlarm.cancel()` + parar o serviço.
 
+**Reinício do relógio (invariante):** o Android apaga os alarmes no boot. Um receiver de
+`BOOT_COMPLETED` lê o estado salvo: sessão ativa com teto no futuro → `WakeAlarm.schedule(ceiling)` e
+reinicia o `SleepSessionService`; com teto já passado → `WakeAlarm.ringNow()` se passou há menos de
+10 min, senão limpa o estado. Confirme na doc se o tipo de FGS escolhido pode ser iniciado a partir de
+`BOOT_COMPLETED` no API 35+.
+
+**Aprendizados dos módulos já prontos (leia o código deles):**
+- `wake-alarm` já declara `FOREGROUND_SERVICE`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM` e
+  `SYSTEM_ALERT_WINDOW`. A `MainActivity` precisa **pedir `POST_NOTIFICATIONS` em runtime**.
+- O Wear OS não tem full-screen intent: a tela do alarme só abre sozinha com
+  `adb shell appops set dev.smartalarm.watch SYSTEM_ALERT_WINDOW allow`. Se `Settings.canDrawOverlays()`
+  for false, mostre um aviso curto na tela inicial, sem bloquear o "Dormir" (a vibração funciona sem isso).
+- `MotionRecorder` precisa de start/stop na main thread e de um processo em foreground (o FGS). Ele loga
+  `wakeUp=false` quando só existe o acelerômetro comum; nesse caso o serviço segura um `PARTIAL_WAKE_LOCK`
+  enquanto a sessão estiver ativa (`// ponytail:`).
+- Com batching, as épocas chegam em rajadas a cada ~2 min, não 1 por minuto. A decisão roda para cada
+  época entregue, na ordem.
+- `WakeAlarm.ringNow()` é seguro de chamar a partir do serviço: se o Android recusar o FGS, ele cai para
+  um alarme em ~5 s.
+- O `schedule()` usa a launcher activity como "show intent"; a `MainActivity` precisa ser a launcher.
+
 Estado da sessão (ativa? teto?) em `SharedPreferences`; é a fonte da verdade para a tela.
 
 ## Success Criteria
 - [ ] Teste JVM de `nextCeiling` (antes/depois do horário, virada de dia, horário igual a agora).
-- [ ] No relógio: Dormir com teto daqui a 4 min → notificação aparece, CSV cresce 1 linha/min,
+- [ ] No relógio: Dormir com teto daqui a 4 min → notificação aparece, CSV cresce (em rajadas de ~2 min),
       e o alarme toca no teto (ou antes, se você mexer o braço dentro da janela).
       Para testar, sobrescreva a janela via constante de debug, sem mudar o padrão de 30 min.
 - [ ] Cancelar → nada toca, serviço e notificação somem.
 - [ ] Matar o processo (`adb shell am kill`) durante a sessão → o teto toca mesmo assim.
+- [ ] Reboot com sessão ativa (`adb reboot`) → `adb shell dumpsys alarm` mostra o teto de novo.
 - [ ] Build, testes e lint verdes.
 
 ## Boundaries
