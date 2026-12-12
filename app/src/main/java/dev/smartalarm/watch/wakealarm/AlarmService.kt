@@ -1,5 +1,105 @@
 package dev.smartalarm.watch.wakealarm
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+private const val ACTION_STOP = "dev.smartalarm.watch.wakealarm.STOP"
+private const val CHANNEL_ID = "wake_alarm"
+private const val NOTIFICATION_ID = 1
+
+/**
+ * Rings: vibrates, shows the alarm notification and opens [AlarmActivity]. Runs as a
+ * `systemExempted` foreground service, the type allowed for apps holding USE_EXACT_ALARM:
+ * https://developer.android.com/develop/background-work/services/fgs/service-types#system-exempted
+ * Stops on "Parar" (activity or notification action) or after [RING_TIMEOUT_MILLIS].
+ */
+class AlarmService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val vibrator by lazy { getSystemService(VibratorManager::class.java).defaultVibrator }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        if (ringing) return START_NOT_STICKY // ringNow / another alarm while ringing: no duplicate
+        ringing = true
+        val w = rampWaveform()
+        // USAGE_ALARM: background apps must declare an alarm/ringtone usage to vibrate.
+        // https://developer.android.com/reference/android/os/Vibrator#vibrate(android.os.VibrationEffect,%20android.os.VibrationAttributes)
+        vibrator.vibrate(
+            VibrationEffect.createWaveform(w.timings, w.amplitudes, w.repeat),
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+        )
+        handler.postDelayed({ stopSelf() }, RING_TIMEOUT_MILLIS)
+        // Wear OS has no full-screen intents, so start the screen directly. Background activity
+        // starts are only allowed with SYSTEM_ALERT_WINDOW granted, once, via
+        // `adb shell appops set dev.smartalarm.watch SYSTEM_ALERT_WINDOW allow`; without it this
+        // is silently blocked and the notification ("Parar" action, tap opens this screen) is the UI.
+        // https://developer.android.com/training/wearables/notifications
+        // https://developer.android.com/guide/components/activities/secure-bal#exceptions
+        startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        vibrator.cancel()
+        ringing = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        WakeAlarm.wakeLock(this).release()
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Alarme", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null) // the service does the vibrating; the channel adds nothing
+                enableVibration(false)
+            },
+        )
+        val stop = PendingIntent.getService(
+            this, 0, Intent(this, AlarmService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, AlarmActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Alarme")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setOngoing(true)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null as Icon?, "Parar", stop).build())
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    companion object {
+        /** Compose state so [AlarmActivity] closes itself when the ring ends, whatever ended it. */
+        var ringing by mutableStateOf(false)
+            private set
+    }
+}
+
 // Calibration knobs for the wake-up vibration (tune on the wrist, not here).
 private const val RAMP_MILLIS = 60_000L
 private const val PULSE_ON_MILLIS = 800L
