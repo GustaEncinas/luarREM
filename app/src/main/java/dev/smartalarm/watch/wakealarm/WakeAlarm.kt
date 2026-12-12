@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.PowerManager
 
 /** The ring silences itself after this long without "Parar". */
@@ -75,4 +76,23 @@ object WakeAlarm {
 /** Fired by the alarm clock; vibration starts here, independent of any Activity. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = WakeAlarm.startRinging(context)
+}
+
+/**
+ * adb hook for the on-device checks, e.g.
+ * `adb shell am broadcast -n dev.smartalarm.watch/.wakealarm.DebugReceiver -a schedule --ei in_seconds 120`
+ * (actions: schedule, cancel, ring_now). Only holders of DUMP (the adb shell) can send it
+ * (android:permission in the manifest), and it does nothing in a non-debuggable build.
+ */
+class DebugReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        when (intent.action) {
+            "schedule" -> WakeAlarm.schedule(
+                context, System.currentTimeMillis() + intent.getIntExtra("in_seconds", 120) * 1000L,
+            )
+            "cancel" -> WakeAlarm.cancel(context)
+            "ring_now" -> WakeAlarm.ringNow(context)
+        }
+    }
 }

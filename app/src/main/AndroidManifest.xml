@@ -47,6 +47,11 @@
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:turnScreenOn="true" />
+        <!-- adb-only test hook: DUMP is held by the shell, not by third-party apps. -->
+        <receiver
+            android:name=".wakealarm.DebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <!-- ===== /wake-alarm: components ===== -->
 
         <!-- ===== motion-sensing: components ===== -->
