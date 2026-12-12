@@ -68,10 +68,10 @@ Botões de calibração: `WakeConfig` (`wakedecision/WakeDecision.kt`: janela, `
 
 - No Galaxy Watch 8 o acelerômetro é *non-wakeUp* (FIFO de 300 amostras): o app segura um wake lock durante
   toda a sessão. Meça a bateria na primeira noite; se pesar, a saída é o Samsung Health Sensor SDK (V2).
-
 - Sem o `appops` do passo 2, o alarme vibra e mostra uma notificação com "Parar", mas a tela não abre sozinha
   (o Wear OS não tem full-screen intent).
-- As épocas chegam em rajadas de ~2 min, então a antecipação reage com 1–4 min de atraso.
+- A decisão sai quando a época do minuto fecha: no GW8 (com wake lock) isso foi imediato na virada do minuto;
+  com sensor *wakeUp* e batching de 2 min, o atraso pode chegar a 1–4 min.
 - Reboot de madrugada sem desbloquear: se você apertar "Parar" no teto e desbloquear até 10 min depois,
   pode tocar uma segunda vez.
 - Depois que um toque antecipado silencia sozinho, a tela não mostra mais "Cancelar"; o teto ainda toca.
