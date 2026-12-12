@@ -72,7 +72,8 @@ object WakeAlarm {
 
     @Synchronized
     internal fun wakeLock(context: Context): PowerManager.WakeLock = wakeLock
-        ?: context.getSystemService(PowerManager::class.java)
+        // Application context: the cached lock outlives the receiver/service that first asked for it.
+        ?: context.applicationContext.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SmartAlarm:ring")
             .apply { setReferenceCounted(false) }
             .also { wakeLock = it }
