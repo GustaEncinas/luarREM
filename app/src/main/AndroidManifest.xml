@@ -27,6 +27,7 @@
         xmlns:tools="http://schemas.android.com/tools"
         android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"
         tools:ignore="HighSamplingRate" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- ===== /sleep-session: permissions ===== -->
 
     <application
@@ -82,6 +83,15 @@
             android:name=".sleepsession.SleepSessionService"
             android:exported="false"
             android:foregroundServiceType="health" />
+        <!-- Not exported: still receives system broadcasts such as BOOT_COMPLETED.
+             https://developer.android.com/guide/topics/manifest/receiver-element#exported -->
+        <receiver
+            android:name=".sleepsession.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- ===== /sleep-session: components ===== -->
 
     </application>

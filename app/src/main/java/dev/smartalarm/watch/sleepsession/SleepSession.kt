@@ -1,5 +1,6 @@
 package dev.smartalarm.watch.sleepsession
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
@@ -83,4 +84,33 @@ object SleepSession {
     }
 
     fun clear(c: Context) = prefs(c).edit { remove(KEY_CEILING).remove(KEY_DEBUG_WINDOW) }
+}
+
+/**
+ * Alarms are wiped when the device shuts down
+ * (https://developer.android.com/develop/background-work/services/alarms#boot), so re-arm the saved
+ * ceiling and restart recording; a ceiling missed while off rings late (< 10 min) or is dropped.
+ * BOOT_COMPLETED may start foreground services, and `health` is not among the types Android 15
+ * blocks from it: https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start#background-start-restriction-exemptions
+ * https://developer.android.com/about/versions/15/behavior-changes-15#fgs-boot-completed
+ */
+class BootReceiver : BroadcastReceiver() {
+    // ponytail: BOOT_COMPLETED only arrives after the first unlock, so with a screen lock the ceiling
+    // is re-armed only once the watch is unlocked; LOCKED_BOOT_COMPLETED + directBootAware (here and
+    // in wake-alarm) + device-protected prefs if that matters.
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val ceiling = SleepSession.ceiling(context)
+        when (bootAction(ceiling, System.currentTimeMillis())) {
+            BootAction.RESUME -> {
+                WakeAlarm.schedule(context, ceiling) // first, as in start()
+                context.startForegroundService(Intent(context, SleepSessionService::class.java))
+            }
+            BootAction.RING -> {
+                WakeAlarm.ringNow(context)
+                SleepSession.clear(context)
+            }
+            BootAction.CLEAR -> SleepSession.clear(context)
+        }
+    }
 }
