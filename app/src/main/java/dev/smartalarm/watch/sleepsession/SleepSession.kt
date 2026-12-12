@@ -30,7 +30,7 @@ internal fun nextCeiling(now: ZonedDateTime, time: LocalTime): ZonedDateTime {
 
 internal enum class BootAction { RESUME, RING, CLEAR }
 
-/** What BOOT_COMPLETED does with the saved [ceilingMillis] ([NO_SESSION] = none) at [nowMillis]. */
+/** What the boot broadcasts do with the saved [ceilingMillis] ([NO_SESSION] = none) at [nowMillis]. */
 internal fun bootAction(ceilingMillis: Long, nowMillis: Long): BootAction = when {
     nowMillis < ceilingMillis -> BootAction.RESUME
     nowMillis - ceilingMillis < LATE_RING_MILLIS -> BootAction.RING
@@ -50,7 +50,10 @@ object SleepSession {
     private const val KEY_TIME = "time_of_day_s"
     private const val KEY_DEBUG_WINDOW = "debug_window_min"
 
-    private fun prefs(c: Context) = c.getSharedPreferences("sleep_session", Context.MODE_PRIVATE)
+    // Device-protected: BootReceiver reads it on LOCKED_BOOT_COMPLETED, before the first unlock.
+    // https://developer.android.com/privacy-and-security/direct-boot
+    private fun prefs(c: Context) =
+        c.createDeviceProtectedStorageContext().getSharedPreferences("sleep_session", Context.MODE_PRIVATE)
 
     fun ceiling(c: Context): Long = prefs(c).getLong(KEY_CEILING, NO_SESSION)
 
@@ -93,18 +96,22 @@ object SleepSession {
  * BOOT_COMPLETED may start foreground services, and `health` is not among the types Android 15
  * blocks from it: https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start#background-start-restriction-exemptions
  * https://developer.android.com/about/versions/15/behavior-changes-15#fgs-boot-completed
+ *
+ * With a screen lock BOOT_COMPLETED only arrives after the first unlock, so the alarm part also runs
+ * on LOCKED_BOOT_COMPLETED (direct-boot-aware receiver, wake-alarm components and session prefs).
+ * Recording writes credential-encrypted files, so it starts only on BOOT_COMPLETED, which repeats the
+ * alarm part harmlessly (same PendingIntent replaces the alarm).
+ * https://developer.android.com/privacy-and-security/direct-boot
  */
 class BootReceiver : BroadcastReceiver() {
-    // ponytail: BOOT_COMPLETED only arrives after the first unlock, so with a screen lock the ceiling
-    // is re-armed only once the watch is unlocked; LOCKED_BOOT_COMPLETED + directBootAware (here and
-    // in wake-alarm) + device-protected prefs if that matters.
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val unlocked = intent.action == Intent.ACTION_BOOT_COMPLETED
+        if (!unlocked && intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
         val ceiling = SleepSession.ceiling(context)
         when (bootAction(ceiling, System.currentTimeMillis())) {
             BootAction.RESUME -> {
                 WakeAlarm.schedule(context, ceiling) // first, as in start()
-                context.startForegroundService(Intent(context, SleepSessionService::class.java))
+                if (unlocked) context.startForegroundService(Intent(context, SleepSessionService::class.java))
             }
             BootAction.RING -> {
                 WakeAlarm.ringNow(context)

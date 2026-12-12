@@ -40,15 +40,20 @@
             android:value="true" />
 
         <!-- ===== wake-alarm: components ===== -->
+        <!-- directBootAware: the ceiling must ring before the first unlock after a reboot.
+             https://developer.android.com/privacy-and-security/direct-boot -->
         <receiver
             android:name=".wakealarm.AlarmReceiver"
+            android:directBootAware="true"
             android:exported="false" />
         <service
             android:name=".wakealarm.AlarmService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
         <activity
             android:name=".wakealarm.AlarmActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
@@ -87,8 +92,10 @@
              https://developer.android.com/guide/topics/manifest/receiver-element#exported -->
         <receiver
             android:name=".sleepsession.BootReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
