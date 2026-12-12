@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,14 +38,18 @@ private const val DEBUG_WINDOW_EXTRA = "debug_window_min"
  * Session: "Alarme até HH:MM · janela N min" + "Cancelar". State comes from [SleepSession].
  *
  * Debug builds only: `--ei debug_window_min N` on the launch intent shrinks the next session's window
- * (and onset to 1 still epoch) for on-device tests; any other session uses WakeConfig().
+ * (and onset to 1 still epoch) for on-device tests; any other session uses WakeConfig(). Read only on a
+ * fresh launch and kept with rememberSaveable (survives config changes and process death), so a
+ * recreated activity neither loses it nor re-reads the intent; zeroed once that session starts.
+ * https://developer.android.com/develop/ui/compose/state
  */
 class MainActivity : ComponentActivity() {
     private var ceiling by mutableLongStateOf(NO_SESSION)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Screen() } }
+        val fresh = savedInstanceState == null
+        setContent { MaterialTheme { Screen(fresh) } }
     }
 
     override fun onResume() {
@@ -52,8 +58,12 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Screen() {
+    private fun Screen(fresh: Boolean) {
         var time by remember { mutableStateOf(SleepSession.lastTime(this)) }
+        var debugWindowMin by rememberSaveable {
+            val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            mutableIntStateOf(if (fresh && debuggable) intent.getIntExtra(DEBUG_WINDOW_EXTRA, 0) else 0)
+        }
         var picking by remember { mutableStateOf(false) }
         var denied by remember { mutableStateOf(false) }
         // Already granted → returns true at once, no dialog.
@@ -61,7 +71,10 @@ class MainActivity : ComponentActivity() {
         // https://developer.android.com/training/permissions/requesting#allow-system-manage-request-code
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             denied = !it
-            if (it) start(time)
+            if (it) {
+                start(time, debugWindowMin)
+                debugWindowMin = 0 // the next session from this screen uses WakeConfig()
+            }
         }
 
         if (picking) {
@@ -92,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 Hint("Alarme só vibra: a tela precisa de appops SYSTEM_ALERT_WINDOW")
             }
             if (denied) Hint("Sem permissão de notificação não dá para iniciar")
+            if (debugWindowMin > 0) Hint("Debug: janela $debugWindowMin min")
             Button(
                 onClick = { picking = true },
                 label = { Text("Teto") },
@@ -108,10 +122,7 @@ class MainActivity : ComponentActivity() {
     private fun Hint(text: String) =
         Text(text, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
 
-    private fun start(time: LocalTime) {
-        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val debugWindowMin = if (debuggable) intent.getIntExtra(DEBUG_WINDOW_EXTRA, 0) else 0
-        intent.removeExtra(DEBUG_WINDOW_EXTRA) // one session only: the launcher may bring this same task back
+    private fun start(time: LocalTime, debugWindowMin: Int) {
         SleepSession.start(this, time, debugWindowMin)
         ceiling = SleepSession.ceiling(this)
     }
