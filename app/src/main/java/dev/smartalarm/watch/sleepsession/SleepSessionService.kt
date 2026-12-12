@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import dev.smartalarm.watch.R
 import dev.smartalarm.watch.motionsensing.Epoch
 import dev.smartalarm.watch.motionsensing.MotionRecorder
 import dev.smartalarm.watch.wakealarm.WakeAlarm
@@ -158,7 +159,7 @@ class SleepSessionService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_moon)
             .setContentTitle(text)
             .setContentIntent(open) // tap → screen with "Cancelar"
             .setOngoing(true)

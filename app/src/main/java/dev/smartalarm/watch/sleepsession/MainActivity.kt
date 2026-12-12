@@ -29,6 +29,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
+import dev.smartalarm.watch.AppTheme
 import java.time.LocalTime
 
 private const val DEBUG_WINDOW_EXTRA = "debug_window_min"
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val fresh = savedInstanceState == null
-        setContent { MaterialTheme { Screen(fresh) } }
+        setContent { AppTheme { Screen(fresh) } }
     }
 
     override fun onResume() {

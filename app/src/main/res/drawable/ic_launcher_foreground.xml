@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crescent: circle (51,57) r21 minus circle (61,48) r18; stays inside the 66dp safe circle. -->
+    <path
+        android:fillColor="@color/sunrise_amber"
+        android:pathData="M71.17,62.85A21,21 0,1 1,47.3,36.33A18,18 0,0 0,71.17,62.85Z" />
+    <path
+        android:pathData="M60,38H67L60,45H67M68,31H73L68,36H73"
+        android:strokeColor="@color/sunrise_amber"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

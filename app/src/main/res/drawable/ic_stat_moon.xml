@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The launcher crescent (ic_launcher_foreground), scaled into the 20dp live area. -->
+    <group
+        android:scaleX="0.48"
+        android:scaleY="0.48"
+        android:translateX="-12.29"
+        android:translateY="-15.46">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M71.17,62.85A21,21 0,1 1,47.3,36.33A18,18 0,0 0,71.17,62.85Z" />
+    </group>
+</vector>

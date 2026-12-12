@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import androidx.wear.compose.material3.TextButtonDefaults
+import dev.smartalarm.watch.AppTheme
 
 /**
  * Alarm screen: one big "Parar". Only UI; the ringing lives in [AlarmService].
@@ -30,7 +30,7 @@ class AlarmActivity : ComponentActivity() {
         setContent {
             val ringing = AlarmService.ringing
             LaunchedEffect(ringing) { if (!ringing) finish() }
-            MaterialTheme {
+            AppTheme {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     TextButton(
                         onClick = {

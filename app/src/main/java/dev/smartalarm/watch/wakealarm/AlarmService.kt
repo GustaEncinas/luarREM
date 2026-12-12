@@ -17,6 +17,7 @@ import android.os.VibratorManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.smartalarm.watch.R
 
 private const val ACTION_STOP = "dev.smartalarm.watch.wakealarm.STOP"
 private const val CHANNEL_ID = "wake_alarm"
@@ -89,7 +90,7 @@ class AlarmService : Service() {
             this, 0, Intent(this, AlarmActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_moon)
             .setContentTitle("Alarme")
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
