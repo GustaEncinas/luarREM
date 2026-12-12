@@ -19,6 +19,14 @@
     <!-- ===== /motion-sensing: permissions ===== -->
 
     <!-- ===== sleep-session: permissions ===== -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- Not for >200 Hz (we sample at ~10 Hz): it is the install-time prerequisite of the `health`
+         FGS type, so no runtime grant is needed and the service can (re)start from boot.
+         https://developer.android.com/develop/background-work/services/fgs/service-types#health -->
+    <uses-permission
+        xmlns:tools="http://schemas.android.com/tools"
+        android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"
+        tools:ignore="HighSamplingRate" />
     <!-- ===== /sleep-session: permissions ===== -->
 
     <application
@@ -58,6 +66,10 @@
         <!-- ===== /motion-sensing: components ===== -->
 
         <!-- ===== sleep-session: components ===== -->
+        <service
+            android:name=".sleepsession.SleepSessionService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
         <!-- ===== /sleep-session: components ===== -->
 
     </application>

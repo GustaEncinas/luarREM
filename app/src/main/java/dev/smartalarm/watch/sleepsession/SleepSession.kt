@@ -1,7 +1,14 @@
 package dev.smartalarm.watch.sleepsession
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.edit
+import dev.smartalarm.watch.wakealarm.WakeAlarm
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 /** Stored ceiling when there is no session. */
 internal const val NO_SESSION = 0L
@@ -26,4 +33,50 @@ internal fun bootAction(ceilingMillis: Long, nowMillis: Long): BootAction = when
     nowMillis < ceilingMillis -> BootAction.RESUME
     nowMillis - ceilingMillis < LATE_RING_MILLIS -> BootAction.RING
     else -> BootAction.CLEAR
+}
+
+/** [millis] as local wall-clock text, e.g. pattern "HH:mm". */
+internal fun local(millis: Long, pattern: String): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern(pattern))
+
+/**
+ * Session state in SharedPreferences, the source of truth for the screen, the service and the boot
+ * receiver: the ceiling (present = session active), the last picked time and a debug-only window.
+ */
+object SleepSession {
+    private const val KEY_CEILING = "ceiling"
+    private const val KEY_TIME = "time_of_day_s"
+    private const val KEY_DEBUG_WINDOW = "debug_window_min"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("sleep_session", Context.MODE_PRIVATE)
+
+    fun ceiling(c: Context): Long = prefs(c).getLong(KEY_CEILING, NO_SESSION)
+
+    /** Last picked ceiling time, 06:00 the first time. */
+    fun lastTime(c: Context): LocalTime =
+        LocalTime.ofSecondOfDay(prefs(c).getInt(KEY_TIME, 6 * 3600).toLong())
+
+    /** > 0 only for a session started from adb on a debuggable build (see MainActivity). */
+    fun debugWindowMin(c: Context): Int = prefs(c).getInt(KEY_DEBUG_WINDOW, 0)
+
+    /** "Dormir". The ceiling alarm comes first, so it exists whatever fails after it. */
+    fun start(c: Context, time: LocalTime, debugWindowMin: Int) {
+        val ceiling = nextCeiling(ZonedDateTime.now(), time).toInstant().toEpochMilli()
+        WakeAlarm.schedule(c, ceiling)
+        prefs(c).edit {
+            putLong(KEY_CEILING, ceiling)
+            putInt(KEY_TIME, time.toSecondOfDay())
+            putInt(KEY_DEBUG_WINDOW, debugWindowMin)
+        }
+        c.startForegroundService(Intent(c, SleepSessionService::class.java))
+    }
+
+    /** "Cancelar": the only path, besides an early ringNow, that removes the ceiling alarm. */
+    fun cancel(c: Context) {
+        WakeAlarm.cancel(c)
+        clear(c)
+        c.stopService(Intent(c, SleepSessionService::class.java))
+    }
+
+    fun clear(c: Context) = prefs(c).edit { remove(KEY_CEILING).remove(KEY_DEBUG_WINDOW) }
 }
