@@ -25,6 +25,16 @@ A tela que você usa e o serviço que conecta tudo durante a noite.
 
 **Cancelar:** `WakeAlarm.cancel()` + parar o serviço.
 
+**Revisão T5 (aplicar):**
+- O serviço encerra a sessão por timer no `ceiling` também, não só quando chega uma época: sem sensor, a sessão
+  não pode ficar "ativa" para sempre.
+- Ao (re)iniciar a gravação, as épocas já gravadas no CSV da noite são recarregadas, para um restart não zerar o onset.
+- A janela de debug é lida do intent só quando a Activity é criada do zero (`savedInstanceState == null`),
+  e aparece na tela antes do "Dormir".
+- **Direct Boot:** o estado da sessão fica no storage *device-protected*. O `BootReceiver` também escuta
+  `LOCKED_BOOT_COMPLETED` e, nele, só faz `schedule`/`ringNow` (que não tocam em arquivos CE). O serviço de
+  gravação só sobe no `BOOT_COMPLETED`.
+
 **Reinício do relógio (invariante):** o Android apaga os alarmes no boot. Um receiver de
 `BOOT_COMPLETED` lê o estado salvo: sessão ativa com teto no futuro → `WakeAlarm.schedule(ceiling)` e
 reinicia o `SleepSessionService`; com teto já passado → `WakeAlarm.ringNow()` se passou há menos de
@@ -54,7 +64,9 @@ Estado da sessão (ativa? teto?) em `SharedPreferences`; é a fonte da verdade p
       e o alarme toca no teto (ou antes, se você mexer o braço dentro da janela).
       Para testar, sobrescreva a janela via constante de debug, sem mudar o padrão de 30 min.
 - [ ] Cancelar → nada toca, serviço e notificação somem.
-- [ ] Matar o processo (`adb shell am kill`) durante a sessão → o teto toca mesmo assim.
+- [ ] Matar o processo (`adb shell am crash dev.smartalarm.watch`; `am kill` não mata processo com FGS e
+      `am force-stop` apaga os alarmes) durante a sessão → o teto toca mesmo assim.
+- [ ] Reboot com o relógio bloqueado por senha e **sem desbloquear** → `dumpsys alarm` mostra o teto, e ele toca.
 - [ ] Reboot com sessão ativa (`adb reboot`) → `adb shell dumpsys alarm` mostra o teto de novo.
 - [ ] Build, testes e lint verdes.
 
