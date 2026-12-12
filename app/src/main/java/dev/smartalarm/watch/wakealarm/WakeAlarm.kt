@@ -11,7 +11,7 @@ import android.content.pm.ApplicationInfo
 import android.os.PowerManager
 
 /** The ring silences itself after this long without "Parar". */
-const val RING_TIMEOUT_MILLIS = 10 * 60_000L
+internal const val RING_TIMEOUT_MILLIS = 10 * 60_000L
 
 object WakeAlarm {
     // Lint only knows SCHEDULE_EXACT_ALARM; alarm-clock apps may declare USE_EXACT_ALARM instead,
