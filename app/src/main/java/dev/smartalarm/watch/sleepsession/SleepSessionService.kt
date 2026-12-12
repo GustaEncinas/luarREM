@@ -4,6 +4,7 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -72,9 +73,7 @@ class SleepSessionService : Service() {
     }
 
     private fun startRecording() {
-        val debugMin = SleepSession.debugWindowMin(this)
-        // Debug-only shrink so an early wake can be seen within minutes; real nights use WakeConfig().
-        cfg = if (debugMin > 0) WakeConfig(windowMillis = debugMin * 60_000L, onsetStillEpochs = 1) else WakeConfig()
+        cfg = SleepSession.wakeConfig(this)
         // Named after the ceiling (the morning it belongs to): stable across restarts, so they append.
         val csv = File(filesDir, "nights/${local(ceiling, "yyyy-MM-dd_HHmm")}.csv")
         recorder = MotionRecorder(this, csv, ::onEpoch).apply { start() }
@@ -133,9 +132,13 @@ class SleepSessionService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Sessão de sono", NotificationManager.IMPORTANCE_LOW),
         )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(text)
+            .setContentIntent(open) // tap → screen with "Cancelar"
             .setOngoing(true)
             .build()
     }

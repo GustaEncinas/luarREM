@@ -66,6 +66,18 @@
         <!-- ===== /motion-sensing: components ===== -->
 
         <!-- ===== sleep-session: components ===== -->
+        <!-- Launcher: also wake-alarm's setAlarmClock "show intent" (getLaunchIntentForPackage).
+             taskAffinity = the default, explicit for Wear Recents:
+             https://developer.android.com/training/wearables/apps/launcher#configure-tasks -->
+        <activity
+            android:name=".sleepsession.MainActivity"
+            android:exported="true"
+            android:taskAffinity="dev.smartalarm.watch">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".sleepsession.SleepSessionService"
             android:exported="false"

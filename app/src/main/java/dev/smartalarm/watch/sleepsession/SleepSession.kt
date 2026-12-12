@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
 import dev.smartalarm.watch.wakealarm.WakeAlarm
+import dev.smartalarm.watch.wakedecision.WakeConfig
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -56,8 +57,11 @@ object SleepSession {
     fun lastTime(c: Context): LocalTime =
         LocalTime.ofSecondOfDay(prefs(c).getInt(KEY_TIME, 6 * 3600).toLong())
 
-    /** > 0 only for a session started from adb on a debuggable build (see MainActivity). */
-    fun debugWindowMin(c: Context): Int = prefs(c).getInt(KEY_DEBUG_WINDOW, 0)
+    /** WakeConfig() unless this session was started with a debug window (see MainActivity). */
+    fun wakeConfig(c: Context): WakeConfig {
+        val debugMin = prefs(c).getInt(KEY_DEBUG_WINDOW, 0)
+        return if (debugMin > 0) WakeConfig(windowMillis = debugMin * 60_000L, onsetStillEpochs = 1) else WakeConfig()
+    }
 
     /** "Dormir". The ceiling alarm comes first, so it exists whatever fails after it. */
     fun start(c: Context, time: LocalTime, debugWindowMin: Int) {
