@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import dev.smartalarm.watch.motionsensing.Epoch
@@ -45,6 +47,7 @@ internal fun parseEpochs(lines: List<String>): List<Epoch> = lines.mapNotNull { 
  * https://developer.android.com/about/versions/15/behavior-changes-15#fgs-boot-completed
  */
 class SleepSessionService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
     private var recorder: MotionRecorder? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val epochs = mutableListOf<Epoch>()
@@ -75,6 +78,12 @@ class SleepSessionService : Service() {
             return START_NOT_STICKY
         }
         if (recorder == null) startRecording()
+        // Ends the session at the ceiling even if no epoch ever arrives (onEpoch also checks).
+        // ponytail: Handler delays run on uptime, which stops in deep sleep, so this may fire late; it is
+        // only cleanup (the alarm itself is AlarmManager). An exact alarm here if a late end ever matters.
+        // https://developer.android.com/reference/android/os/Handler#postDelayed(java.lang.Runnable,%20long)
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ end() }, ceiling - System.currentTimeMillis())
         // Process killed → restarted with the last intent; the ceiling comes from SleepSession anyway.
         // https://developer.android.com/reference/android/app/Service#START_REDELIVER_INTENT
         return START_REDELIVER_INTENT
@@ -121,6 +130,7 @@ class SleepSessionService : Service() {
     }
 
     private fun end() {
+        handler.removeCallbacksAndMessages(null)
         stopRecording()
         SleepSession.clear(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -135,6 +145,7 @@ class SleepSessionService : Service() {
     }
 
     override fun onDestroy() { // also the "Cancelar" path (stopService)
+        handler.removeCallbacksAndMessages(null)
         stopRecording()
         super.onDestroy()
     }
